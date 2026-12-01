@@ -229,6 +229,31 @@ void do_append(const Args &cmd, Buffer &out) {
     out_int(out, static_cast<int64_t>(entry->str.size()));
 }
 
+// setnx key value  ->  1 if the key was set, 0 if it already existed (of any type)
+void do_setnx(const Args &cmd, Buffer &out) {
+    if (lookup_entry(cmd[1]) != nullptr) {
+        return out_int(out, 0);
+    }
+    insert_entry(cmd[1], ValueType::String)->str = cmd[2];
+    out_int(out, 1);
+}
+
+// getdel key  ->  the string value (the key is removed), or nil if missing
+void do_getdel(const Args &cmd, Buffer &out) {
+    LookupKey key = make_key(cmd[1]);
+    HNode *node = hm_lookup(&g_data.db, &key, entry_eq);
+    if (node == nullptr) {
+        return out_nil(out);
+    }
+    Entry *entry = static_cast<Entry *>(node);
+    if (entry->type != ValueType::String) {
+        return out_err(out, ERR_BAD_TYP, "not a string value");
+    }
+    out_str(out, entry->str);
+    hm_delete(&g_data.db, &key, entry_eq);
+    entry_destroy(entry);
+}
+
 // Adds ``delta`` to the integer stored as a string at ``key`` (a missing key counts as 0).
 void incr_by(const std::string &key, int64_t delta, Buffer &out) {
     Entry *entry = lookup_entry(key);
@@ -417,7 +442,7 @@ constexpr Command kCommands[] = {
     {"exists", 2, do_exists}, {"dbsize", 1, do_dbsize},
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
-    {"decrby", 3, do_decrby},
+    {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
 };
 
 void do_request(const Args &cmd, Buffer &out) {
