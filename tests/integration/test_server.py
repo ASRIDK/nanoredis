@@ -92,6 +92,27 @@ class TestStrings(ServerTestCase):
             self.client.call("set", f"key{i}", str(i))
         self.assertEqual(sorted(self.client.call("keys")), sorted(f"key{i}" for i in range(100)))
 
+    def test_setnx(self):
+        c = self.client
+        self.assertEqual(c.call("setnx", "k", "first"), 1)
+        self.assertEqual(c.call("setnx", "k", "second"), 0)
+        self.assertEqual(c.call("get", "k"), "first")
+        c.call("zadd", "z", "1", "m")
+        self.assertEqual(c.call("setnx", "z", "x"), 0)
+
+    def test_getdel(self):
+        c = self.client
+        self.assertIsNone(c.call("getdel", "k"))
+        c.call("set", "k", "v")
+        self.assertEqual(c.call("getdel", "k"), "v")
+        self.assertEqual(c.call("exists", "k"), 0)
+        self.assertEqual(c.call("dbsize"), 0)
+        c.call("zadd", "z", "1", "m")
+        err = c.call("getdel", "z")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 3)
+        self.assertEqual(c.call("exists", "z"), 1)
+
     def test_strlen_and_append(self):
         c = self.client
         self.assertEqual(c.call("strlen", "k"), 0)
