@@ -254,6 +254,20 @@ void do_getdel(const Args &cmd, Buffer &out) {
     entry_destroy(entry);
 }
 
+// getset key value  ->  the previous string value (or nil if missing); the key now holds value
+void do_getset(const Args &cmd, Buffer &out) {
+    Entry *entry = lookup_entry(cmd[1]);
+    if (entry == nullptr) {
+        insert_entry(cmd[1], ValueType::String)->str = cmd[2];
+        return out_nil(out);
+    }
+    if (entry->type != ValueType::String) {
+        return out_err(out, ERR_BAD_TYP, "not a string value");
+    }
+    out_str(out, entry->str);
+    entry->str = cmd[2];
+}
+
 // Adds ``delta`` to the integer stored as a string at ``key`` (a missing key counts as 0).
 void incr_by(const std::string &key, int64_t delta, Buffer &out) {
     Entry *entry = lookup_entry(key);
@@ -443,6 +457,7 @@ constexpr Command kCommands[] = {
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
     {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
+    {"getset", 3, do_getset},
 };
 
 void do_request(const Args &cmd, Buffer &out) {
