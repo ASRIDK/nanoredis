@@ -92,6 +92,7 @@ $ ./build/nanoredis-cli pttl session
 | `set key value`                           | nil                                    |
 | `setnx key value`                         | int: 1 if set, 0 if the key already exists |
 | `getdel key`                              | string (key is removed), or nil        |
+| `getset key value`                        | string: the previous value, or nil if the key was missing |
 | `strlen key`                              | int: byte length of the string, 0 if missing |
 | `append key value`                        | int: length after appending (creates the key) |
 | `incr key` / `decr key`                   | int: new value; a missing key counts as 0, errors if the value is not an integer or would overflow |
