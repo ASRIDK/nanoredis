@@ -113,6 +113,25 @@ class TestStrings(ServerTestCase):
         self.assertEqual(err.code, 3)
         self.assertEqual(c.call("exists", "z"), 1)
 
+    def test_getset(self):
+        c = self.client
+        self.assertIsNone(c.call("getset", "k", "one"))
+        self.assertEqual(c.call("get", "k"), "one")
+        self.assertEqual(c.call("getset", "k", "two"), "one")
+        self.assertEqual(c.call("get", "k"), "two")
+        self.assertEqual(c.call("getset", "k", ""), "two")
+        self.assertEqual(c.call("getset", "k", "x"), "")
+        self.assertEqual(c.call("dbsize"), 1)
+
+    def test_getset_rejects_non_string_and_keeps_value(self):
+        c = self.client
+        c.call("zadd", "z", "1", "m")
+        err = c.call("getset", "z", "x")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 3)
+        self.assertEqual(c.call("zscore", "z", "m"), 1.0)
+        self.assertEqual(c.call("dbsize"), 1)
+
     def test_strlen_and_append(self):
         c = self.client
         self.assertEqual(c.call("strlen", "k"), 0)
