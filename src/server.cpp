@@ -268,6 +268,37 @@ void do_getset(const Args &cmd, Buffer &out) {
     entry->str = cmd[2];
 }
 
+// getrange key start end  ->  substring between the inclusive byte offsets; negative offsets
+// count from the end of the string, out-of-range offsets are clamped, "" if the key is missing
+void do_getrange(const Args &cmd, Buffer &out) {
+    int64_t start = 0;
+    int64_t end = 0;
+    if (!parse_int(cmd[2], start) || !parse_int(cmd[3], end)) {
+        return out_err(out, ERR_BAD_ARG, "expected an integer");
+    }
+    Entry *entry = lookup_entry(cmd[1]);
+    if (entry == nullptr) {
+        return out_str(out, std::string());
+    }
+    if (entry->type != ValueType::String) {
+        return out_err(out, ERR_BAD_TYP, "not a string value");
+    }
+    const int64_t len = static_cast<int64_t>(entry->str.size());
+    if (start < 0) {
+        start = start + len < 0 ? 0 : start + len;
+    }
+    if (end < 0) {
+        end += len;
+    }
+    if (end >= len) {
+        end = len - 1;
+    }
+    if (len == 0 || start > end || end < 0) {
+        return out_str(out, std::string());
+    }
+    out_str(out, entry->str.substr(static_cast<size_t>(start), static_cast<size_t>(end - start + 1)));
+}
+
 // Adds ``delta`` to the integer stored as a string at ``key`` (a missing key counts as 0).
 void incr_by(const std::string &key, int64_t delta, Buffer &out) {
     Entry *entry = lookup_entry(key);
@@ -457,7 +488,7 @@ constexpr Command kCommands[] = {
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
     {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
-    {"getset", 3, do_getset},
+    {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
 };
 
 void do_request(const Args &cmd, Buffer &out) {
