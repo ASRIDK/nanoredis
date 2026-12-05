@@ -132,6 +132,30 @@ class TestStrings(ServerTestCase):
         self.assertEqual(c.call("zscore", "z", "m"), 1.0)
         self.assertEqual(c.call("dbsize"), 1)
 
+    def test_getrange(self):
+        c = self.client
+        self.assertEqual(c.call("getrange", "missing", "0", "-1"), "")
+        c.call("set", "k", "hello world")
+        self.assertEqual(c.call("getrange", "k", "0", "4"), "hello")
+        self.assertEqual(c.call("getrange", "k", "-5", "-1"), "world")
+        self.assertEqual(c.call("getrange", "k", "0", "-1"), "hello world")
+        self.assertEqual(c.call("getrange", "k", "6", "100"), "world")
+        self.assertEqual(c.call("getrange", "k", "-100", "2"), "hel")
+        self.assertEqual(c.call("getrange", "k", "5", "2"), "")
+        self.assertEqual(c.call("getrange", "k", "20", "30"), "")
+        self.assertEqual(c.call("getrange", "k", "0", "-100"), "")
+        c.call("set", "e", "")
+        self.assertEqual(c.call("getrange", "e", "0", "-1"), "")
+
+    def test_getrange_errors(self):
+        c = self.client
+        err = c.call("getrange", "k", "a", "1")
+        self.assertIsInstance(err, ServerError)
+        c.call("zadd", "z", "1", "m")
+        err = c.call("getrange", "z", "0", "1")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 3)
+
     def test_strlen_and_append(self):
         c = self.client
         self.assertEqual(c.call("strlen", "k"), 0)
