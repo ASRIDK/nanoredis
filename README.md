@@ -104,6 +104,7 @@ $ ./build/nanoredis-cli pttl session
 | `dbsize`                                  | int: number of keys                    |
 | `keys`                                    | array of all keys                      |
 | `pexpire key ms`                          | int: 1 if the key exists (`ms < 0` clears the TTL) |
+| `persist key`                             | int: 1 if a TTL was removed, 0 if no key or no TTL |
 | `pttl key`                                | int: remaining ms, -1 no TTL, -2 no key |
 | `zadd key score member`                   | int: 1 if added, 0 if the score was updated |
 | `zrem key member`                         | int: 1 if removed, 0 otherwise         |
