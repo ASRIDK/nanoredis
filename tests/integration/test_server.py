@@ -357,6 +357,17 @@ class TestEdgeCases(ServerTestCase):
 
 
 class TestExpiration(ServerTestCase):
+    def test_persist_removes_ttl(self):
+        c = self.client
+        self.assertEqual(c.call("persist", "missing"), 0)
+        c.call("set", "k", "v")
+        self.assertEqual(c.call("persist", "k"), 0)  # no TTL to remove
+        c.call("pexpire", "k", "5000")
+        self.assertEqual(c.call("persist", "k"), 1)
+        self.assertEqual(c.call("pttl", "k"), -1)
+        self.assertEqual(c.call("persist", "k"), 0)
+        self.assertEqual(c.call("get", "k"), "v")
+
     def test_pttl_reports_missing_and_persistent_keys(self):
         c = self.client
         self.assertEqual(c.call("pttl", "missing"), -2)
