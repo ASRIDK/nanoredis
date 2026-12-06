@@ -181,6 +181,16 @@ void do_pexpire(const Args &cmd, Buffer &out) {
     out_int(out, entry != nullptr ? 1 : 0);
 }
 
+// persist key  ->  1 if a TTL was removed, 0 if the key is missing or has no TTL
+void do_persist(const Args &cmd, Buffer &out) {
+    Entry *entry = lookup_entry(cmd[1]);
+    if (entry == nullptr || entry->heap_idx == kNotInHeap) {
+        return out_int(out, 0);
+    }
+    entry_set_ttl(entry, -1);
+    out_int(out, 1);
+}
+
 // pttl key  ->  remaining ms, -1 if the key has no TTL, -2 if it does not exist
 void do_pttl(const Args &cmd, Buffer &out) {
     Entry *entry = lookup_entry(cmd[1]);
@@ -489,6 +499,7 @@ constexpr Command kCommands[] = {
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
     {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
     {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
+    {"persist", 2, do_persist},
 };
 
 void do_request(const Args &cmd, Buffer &out) {
