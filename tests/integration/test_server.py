@@ -156,6 +156,17 @@ class TestStrings(ServerTestCase):
         self.assertIsInstance(err, ServerError)
         self.assertEqual(err.code, 3)
 
+    def test_type_reports_value_kind(self):
+        c = self.client
+        self.assertEqual(c.call("type", "missing"), "none")
+        c.call("set", "s", "v")
+        c.call("zadd", "z", "1", "m")
+        self.assertEqual(c.call("type", "s"), "string")
+        self.assertEqual(c.call("type", "z"), "zset")
+        c.call("del", "s")
+        self.assertEqual(c.call("type", "s"), "none")
+        self.assertEqual(c.call("type").code, 1)  # wrong arity is an unknown command
+
     def test_strlen_and_append(self):
         c = self.client
         self.assertEqual(c.call("strlen", "k"), 0)
