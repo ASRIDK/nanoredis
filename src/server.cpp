@@ -210,6 +210,15 @@ void do_exists(const Args &cmd, Buffer &out) {
     out_int(out, lookup_entry(cmd[1]) != nullptr ? 1 : 0);
 }
 
+// type key  ->  "string", "zset", or "none" if the key does not exist
+void do_type(const Args &cmd, Buffer &out) {
+    Entry *entry = lookup_entry(cmd[1]);
+    if (entry == nullptr) {
+        return out_str(out, std::string("none"));
+    }
+    out_str(out, std::string(entry->type == ValueType::String ? "string" : "zset"));
+}
+
 // dbsize  ->  number of keys
 void do_dbsize(const Args &, Buffer &out) {
     out_int(out, static_cast<int64_t>(hm_size(&g_data.db)));
@@ -499,7 +508,7 @@ constexpr Command kCommands[] = {
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
     {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
     {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
-    {"persist", 2, do_persist},
+    {"persist", 2, do_persist}, {"type", 2, do_type},
 };
 
 void do_request(const Args &cmd, Buffer &out) {

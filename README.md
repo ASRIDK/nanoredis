@@ -101,6 +101,7 @@ $ ./build/nanoredis-cli pttl session
 | `decrby key delta`                        | int: new value after subtracting `delta` |
 | `del key`                                 | int: 1 if removed, 0 otherwise         |
 | `exists key`                              | int: 1 if the key exists, 0 otherwise  |
+| `type key`                                | string: `string`, `zset`, or `none` if the key does not exist |
 | `dbsize`                                  | int: number of keys                    |
 | `keys`                                    | array of all keys                      |
 | `pexpire key ms`                          | int: 1 if the key exists (`ms < 0` clears the TTL) |
