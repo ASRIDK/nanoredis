@@ -305,6 +305,22 @@ class TestSortedSets(ServerTestCase):
         self.assertEqual(c.call("zrank", "z", "m99"), 0)
         self.assertEqual(c.call("zrank", "z", "m0"), 99)
 
+    def test_zrevrank(self):
+        c = self.client
+        for i in range(100):
+            c.call("zadd", "z", str(100 - i), f"m{i}")
+        self.assertEqual(c.call("zrevrank", "z", "m99"), 99)
+        self.assertEqual(c.call("zrevrank", "z", "m0"), 0)
+        for member in ("m0", "m17", "m99"):
+            self.assertEqual(
+                c.call("zrank", "z", member) + c.call("zrevrank", "z", member), 99
+            )
+        self.assertIsNone(c.call("zrevrank", "z", "missing"))
+        self.assertIsNone(c.call("zrevrank", "nokey", "m"))
+        c.call("set", "s", "v")
+        self.assertEqual(c.call("zrevrank", "s", "m").code, 3)
+        self.assertEqual(c.call("keys").count("nokey"), 0)
+
     def test_deleting_a_large_sorted_set(self):
         c = self.client
         for i in range(5000):
