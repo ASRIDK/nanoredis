@@ -448,6 +448,19 @@ void do_zrank(const Args &cmd, Buffer &out) {
     out_int(out, znode_rank(node));
 }
 
+// zrevrank key name  ->  zero-based rank counting from the highest score, or nil
+void do_zrevrank(const Args &cmd, Buffer &out) {
+    ZSet *zset = expect_zset(cmd[1], false, out);
+    if (zset == nullptr) {
+        return;
+    }
+    ZNode *node = zset_lookup(zset, cmd[2].data(), cmd[2].size());
+    if (node == nullptr) {
+        return out_nil(out);
+    }
+    out_int(out, static_cast<int64_t>(zset_size(zset)) - 1 - znode_rank(node));
+}
+
 // zcard key
 void do_zcard(const Args &cmd, Buffer &out) {
     ZSet *zset = expect_zset(cmd[1], false, out);
@@ -501,7 +514,8 @@ struct Command {
 constexpr Command kCommands[] = {
     {"get", 2, do_get},       {"set", 3, do_set},       {"del", 2, do_del},
     {"keys", 1, do_keys},     {"zadd", 4, do_zadd},     {"zrem", 3, do_zrem},
-    {"zscore", 3, do_zscore}, {"zrank", 3, do_zrank},   {"zcard", 2, do_zcard},
+    {"zscore", 3, do_zscore}, {"zrank", 3, do_zrank},   {"zrevrank", 3, do_zrevrank},
+    {"zcard", 2, do_zcard},
     {"zquery", 6, do_zquery}, {"pexpire", 3, do_pexpire}, {"pttl", 2, do_pttl},
     {"exists", 2, do_exists}, {"dbsize", 1, do_dbsize},
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
