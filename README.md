@@ -111,6 +111,7 @@ $ ./build/nanoredis-cli pttl session
 | `zrem key member`                         | int: 1 if removed, 0 otherwise         |
 | `zscore key member`                       | double, or nil                         |
 | `zrank key member`                        | int: zero-based rank, or nil           |
+| `zrevrank key member`                     | int: zero-based rank from the highest score, or nil |
 | `zcard key`                               | int: number of members                 |
 | `zquery key score member offset limit`    | flat array of `member, score` pairs starting at the first member `>= (score, member)`, skipping `offset` members |
 
