@@ -395,6 +395,32 @@ class TestExpiration(ServerTestCase):
         self.assertEqual(c.call("persist", "k"), 0)
         self.assertEqual(c.call("get", "k"), "v")
 
+    def test_expire_and_ttl(self):
+        c = self.client
+        self.assertEqual(c.call("ttl", "missing"), -2)
+        c.call("set", "k", "v")
+        self.assertEqual(c.call("ttl", "k"), -1)
+        self.assertEqual(c.call("expire", "k", "100"), 1)
+        self.assertIn(c.call("ttl", "k"), (99, 100))
+        self.assertEqual(c.call("expire", "k", "-1"), 1)  # clears the TTL
+        self.assertEqual(c.call("ttl", "k"), -1)
+        self.assertEqual(c.call("get", "k"), "v")
+
+    def test_expire_on_missing_key_and_bad_argument(self):
+        c = self.client
+        self.assertEqual(c.call("expire", "nokey", "10"), 0)
+        self.assertEqual(c.call("expire", "nokey", "abc").code, 4)
+        c.call("set", "k", "v")
+        self.assertEqual(c.call("expire", "k", "9223372036854775807").code, 4)
+        self.assertEqual(c.call("ttl", "k"), -1)
+
+    def test_expire_removes_the_key(self):
+        c = self.client
+        c.call("set", "k", "v")
+        c.call("expire", "k", "1")
+        time.sleep(1.4)
+        self.assertEqual(c.call("exists", "k"), 0)
+
     def test_pttl_reports_missing_and_persistent_keys(self):
         c = self.client
         self.assertEqual(c.call("pttl", "missing"), -2)

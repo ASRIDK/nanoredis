@@ -181,6 +181,22 @@ void do_pexpire(const Args &cmd, Buffer &out) {
     out_int(out, entry != nullptr ? 1 : 0);
 }
 
+// expire key seconds  (a negative value removes the TTL)
+void do_expire(const Args &cmd, Buffer &out) {
+    int64_t ttl_s = 0;
+    if (!parse_int(cmd[2], ttl_s)) {
+        return out_err(out, ERR_BAD_ARG, "expected an integer");
+    }
+    if (ttl_s > INT64_MAX / 1000) {
+        return out_err(out, ERR_BAD_ARG, "expire time is too large");
+    }
+    Entry *entry = lookup_entry(cmd[1]);
+    if (entry != nullptr) {
+        entry_set_ttl(entry, ttl_s < 0 ? -1 : ttl_s * 1000);
+    }
+    out_int(out, entry != nullptr ? 1 : 0);
+}
+
 // persist key  ->  1 if a TTL was removed, 0 if the key is missing or has no TTL
 void do_persist(const Args &cmd, Buffer &out) {
     Entry *entry = lookup_entry(cmd[1]);
@@ -203,6 +219,21 @@ void do_pttl(const Args &cmd, Buffer &out) {
     uint64_t expire_at = g_data.heap[entry->heap_idx].val;
     uint64_t now = monotonic_ms();
     out_int(out, expire_at > now ? static_cast<int64_t>(expire_at - now) : 0);
+}
+
+// ttl key  ->  remaining seconds (rounded to nearest), -1 if no TTL, -2 if no key
+void do_ttl(const Args &cmd, Buffer &out) {
+    Entry *entry = lookup_entry(cmd[1]);
+    if (entry == nullptr) {
+        return out_int(out, -2);
+    }
+    if (entry->heap_idx == kNotInHeap) {
+        return out_int(out, -1);
+    }
+    uint64_t expire_at = g_data.heap[entry->heap_idx].val;
+    uint64_t now = monotonic_ms();
+    uint64_t remaining_ms = expire_at > now ? expire_at - now : 0;
+    out_int(out, static_cast<int64_t>((remaining_ms + 500) / 1000));
 }
 
 // exists key  ->  1 if the key exists (of any type), 0 otherwise
@@ -522,6 +553,7 @@ constexpr Command kCommands[] = {
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
     {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
     {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
+    {"expire", 3, do_expire}, {"ttl", 2, do_ttl},
     {"persist", 2, do_persist}, {"type", 2, do_type},
 };
 
