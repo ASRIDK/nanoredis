@@ -282,6 +282,33 @@ class TestSortedSets(ServerTestCase):
         self.assertEqual(c.call("zrem", "z", "a"), 1)
         self.assertEqual(c.call("zrem", "z", "a"), 0)
 
+    def test_zincrby_creates_and_updates_members(self):
+        c = self.client
+        self.assertEqual(c.call("zincrby", "z", "2.5", "a"), 2.5)
+        self.assertEqual(c.call("zincrby", "z", "-1", "a"), 1.5)
+        self.assertEqual(c.call("zscore", "z", "a"), 1.5)
+        self.assertEqual(c.call("zcard", "z"), 1)
+        # The tree ordering follows the new score.
+        c.call("zadd", "z", "2", "b")
+        self.assertEqual(c.call("zrank", "z", "a"), 0)
+        c.call("zincrby", "z", "1", "a")
+        self.assertEqual(c.call("zrank", "z", "a"), 1)
+
+    def test_zincrby_rejects_bad_input(self):
+        c = self.client
+        err = c.call("zincrby", "z", "abc", "m")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 4)
+        c.call("zadd", "z", "inf", "m")
+        err = c.call("zincrby", "z", "-inf", "m")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 4)
+        self.assertEqual(c.call("zscore", "z", "m"), float("inf"))
+        c.call("set", "s", "v")
+        err = c.call("zincrby", "s", "1", "m")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 3)
+
     def test_zquery_returns_ordered_pages(self):
         c = self.client
         prices = {"bid1": 101.5, "bid2": 100.25, "bid3": 102.0, "bid4": 100.25}

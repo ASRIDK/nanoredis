@@ -440,6 +440,25 @@ void do_zadd(const Args &cmd, Buffer &out) {
     out_int(out, added ? 1 : 0);
 }
 
+// zincrby key delta name  ->  the new score (the member is created with `delta` if missing)
+void do_zincrby(const Args &cmd, Buffer &out) {
+    double delta = 0;
+    if (!parse_double(cmd[2], delta)) {
+        return out_err(out, ERR_BAD_ARG, "expected a float increment");
+    }
+    ZSet *zset = expect_zset(cmd[1], true, out);
+    if (zset == nullptr) {
+        return;
+    }
+    ZNode *node = zset_lookup(zset, cmd[3].data(), cmd[3].size());
+    double score = node != nullptr ? node->score + delta : delta;
+    if (std::isnan(score)) {  // e.g. +inf + -inf
+        return out_err(out, ERR_BAD_ARG, "resulting score is not a number");
+    }
+    zset_insert(zset, cmd[3].data(), cmd[3].size(), score);
+    out_dbl(out, score);
+}
+
 // zrem key name
 void do_zrem(const Args &cmd, Buffer &out) {
     ZSet *zset = expect_zset(cmd[1], false, out);
@@ -546,7 +565,7 @@ constexpr Command kCommands[] = {
     {"get", 2, do_get},       {"set", 3, do_set},       {"del", 2, do_del},
     {"keys", 1, do_keys},     {"zadd", 4, do_zadd},     {"zrem", 3, do_zrem},
     {"zscore", 3, do_zscore}, {"zrank", 3, do_zrank},   {"zrevrank", 3, do_zrevrank},
-    {"zcard", 2, do_zcard},
+    {"zcard", 2, do_zcard},   {"zincrby", 4, do_zincrby},
     {"zquery", 6, do_zquery}, {"pexpire", 3, do_pexpire}, {"pttl", 2, do_pttl},
     {"exists", 2, do_exists}, {"dbsize", 1, do_dbsize},
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
