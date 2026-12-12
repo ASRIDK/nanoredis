@@ -459,6 +459,33 @@ void do_zincrby(const Args &cmd, Buffer &out) {
     out_dbl(out, score);
 }
 
+// Number of members ordered before the first one with score >= `score`.
+int64_t zset_count_below(ZSet *zset, double score) {
+    ZNode *node = zset_seekge(zset, score, "", 0);
+    return node != nullptr ? znode_rank(node) : static_cast<int64_t>(zset_size(zset));
+}
+
+// zcount key min max  ->  number of members with min <= score <= max
+void do_zcount(const Args &cmd, Buffer &out) {
+    double lo = 0;
+    double hi = 0;
+    if (!parse_double(cmd[2], lo) || !parse_double(cmd[3], hi)) {
+        return out_err(out, ERR_BAD_ARG, "expected float score bounds");
+    }
+    ZSet *zset = expect_zset(cmd[1], false, out);
+    if (zset == nullptr) {
+        return;
+    }
+    if (lo > hi) {
+        return out_int(out, 0);
+    }
+    // Members with score <= hi are those before the first score >= nextafter(hi).
+    int64_t end = std::isinf(hi) && hi > 0
+                      ? static_cast<int64_t>(zset_size(zset))
+                      : zset_count_below(zset, std::nextafter(hi, INFINITY));
+    out_int(out, end - zset_count_below(zset, lo));
+}
+
 // zrem key name
 void do_zrem(const Args &cmd, Buffer &out) {
     ZSet *zset = expect_zset(cmd[1], false, out);
@@ -565,7 +592,7 @@ constexpr Command kCommands[] = {
     {"get", 2, do_get},       {"set", 3, do_set},       {"del", 2, do_del},
     {"keys", 1, do_keys},     {"zadd", 4, do_zadd},     {"zrem", 3, do_zrem},
     {"zscore", 3, do_zscore}, {"zrank", 3, do_zrank},   {"zrevrank", 3, do_zrevrank},
-    {"zcard", 2, do_zcard},   {"zincrby", 4, do_zincrby},
+    {"zcard", 2, do_zcard},   {"zincrby", 4, do_zincrby}, {"zcount", 4, do_zcount},
     {"zquery", 6, do_zquery}, {"pexpire", 3, do_pexpire}, {"pttl", 2, do_pttl},
     {"exists", 2, do_exists}, {"dbsize", 1, do_dbsize},
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
