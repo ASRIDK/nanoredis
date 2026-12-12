@@ -332,6 +332,28 @@ class TestSortedSets(ServerTestCase):
         self.assertEqual(c.call("zrank", "z", "m99"), 0)
         self.assertEqual(c.call("zrank", "z", "m0"), 99)
 
+    def test_zcount(self):
+        c = self.client
+        for i in range(20):
+            c.call("zadd", "z", str(i), f"m{i}")
+        self.assertEqual(c.call("zcount", "z", "5", "9"), 5)
+        self.assertEqual(c.call("zcount", "z", "5.5", "9.5"), 4)
+        self.assertEqual(c.call("zcount", "z", "-inf", "inf"), 20)
+        self.assertEqual(c.call("zcount", "z", "-inf", "0"), 1)
+        self.assertEqual(c.call("zcount", "z", "19", "inf"), 1)
+        self.assertEqual(c.call("zcount", "z", "9", "5"), 0)
+        self.assertEqual(c.call("zcount", "z", "100", "200"), 0)
+        c.call("zadd", "z", "5", "other")  # ties on score are all counted
+        self.assertEqual(c.call("zcount", "z", "5", "5"), 2)
+
+    def test_zcount_missing_key_wrong_type_and_bad_bounds(self):
+        c = self.client
+        self.assertEqual(c.call("zcount", "nokey", "0", "10"), 0)
+        c.call("set", "s", "v")
+        self.assertEqual(c.call("zcount", "s", "0", "10").code, 3)
+        c.call("zadd", "z", "1", "a")
+        self.assertEqual(c.call("zcount", "z", "x", "10").code, 4)
+
     def test_zrevrank(self):
         c = self.client
         for i in range(100):
