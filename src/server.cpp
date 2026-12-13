@@ -538,6 +538,34 @@ void do_zrevrank(const Args &cmd, Buffer &out) {
     out_int(out, static_cast<int64_t>(zset_size(zset)) - 1 - znode_rank(node));
 }
 
+// Removes the lowest (or highest) scored member and returns it as [name, score];
+// an empty array if the set is empty or missing.
+void zpop(const Args &cmd, Buffer &out, bool highest) {
+    ZSet *zset = expect_zset(cmd[1], false, out);
+    if (zset == nullptr) {
+        return;
+    }
+    size_t size = zset_size(zset);
+    if (size == 0) {
+        return out_arr(out, 0);
+    }
+    ZNode *node = zset_seekge(zset, -INFINITY, "", 0);
+    if (highest) {
+        node = znode_offset(node, static_cast<int64_t>(size) - 1);
+    }
+    size_t ctx = out_begin_arr(out);
+    out_str(out, node->name);
+    out_dbl(out, node->score);
+    out_end_arr(out, ctx, 2);
+    zset_delete(zset, node);
+}
+
+// zpopmin key  ->  [name, score] of the lowest member, removing it
+void do_zpopmin(const Args &cmd, Buffer &out) { zpop(cmd, out, false); }
+
+// zpopmax key  ->  [name, score] of the highest member, removing it
+void do_zpopmax(const Args &cmd, Buffer &out) { zpop(cmd, out, true); }
+
 // zcard key
 void do_zcard(const Args &cmd, Buffer &out) {
     ZSet *zset = expect_zset(cmd[1], false, out);
@@ -592,7 +620,7 @@ constexpr Command kCommands[] = {
     {"get", 2, do_get},       {"set", 3, do_set},       {"del", 2, do_del},
     {"keys", 1, do_keys},     {"zadd", 4, do_zadd},     {"zrem", 3, do_zrem},
     {"zscore", 3, do_zscore}, {"zrank", 3, do_zrank},   {"zrevrank", 3, do_zrevrank},
-    {"zcard", 2, do_zcard},   {"zincrby", 4, do_zincrby}, {"zcount", 4, do_zcount},
+    {"zcard", 2, do_zcard},   {"zpopmin", 2, do_zpopmin}, {"zpopmax", 2, do_zpopmax},   {"zincrby", 4, do_zincrby}, {"zcount", 4, do_zcount},
     {"zquery", 6, do_zquery}, {"pexpire", 3, do_pexpire}, {"pttl", 2, do_pttl},
     {"exists", 2, do_exists}, {"dbsize", 1, do_dbsize},
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
