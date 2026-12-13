@@ -332,6 +332,29 @@ class TestSortedSets(ServerTestCase):
         self.assertEqual(c.call("zrank", "z", "m99"), 0)
         self.assertEqual(c.call("zrank", "z", "m0"), 99)
 
+    def test_zpopmin_and_zpopmax_remove_extremes(self):
+        c = self.client
+        for name, score in (("a", 2.0), ("b", 1.0), ("c", 3.0), ("d", 1.0)):
+            c.call("zadd", "z", str(score), name)
+        self.assertEqual(c.call("zpopmin", "z"), ["b", 1.0])
+        self.assertEqual(c.call("zpopmax", "z"), ["c", 3.0])
+        self.assertEqual(c.call("zcard", "z"), 2)
+        self.assertEqual(c.call("zpopmin", "z"), ["d", 1.0])
+        self.assertEqual(c.call("zpopmax", "z"), ["a", 2.0])
+        self.assertEqual(c.call("zpopmin", "z"), [])
+        self.assertEqual(c.call("zpopmax", "z"), [])
+
+    def test_zpop_infinite_scores_missing_key_and_wrong_type(self):
+        c = self.client
+        c.call("zadd", "z", "-inf", "low")
+        c.call("zadd", "z", "inf", "high")
+        c.call("zadd", "z", "0", "mid")
+        self.assertEqual(c.call("zpopmin", "z"), ["low", float("-inf")])
+        self.assertEqual(c.call("zpopmax", "z"), ["high", float("inf")])
+        self.assertEqual(c.call("zpopmin", "nokey"), [])
+        c.call("set", "s", "v")
+        self.assertEqual(c.call("zpopmax", "s").code, 3)
+
     def test_zcount(self):
         c = self.client
         for i in range(20):
