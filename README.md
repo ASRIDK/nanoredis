@@ -99,6 +99,7 @@ $ ./build/nanoredis-cli pttl session
 | `incr key` / `decr key`                   | int: new value; a missing key counts as 0, errors if the value is not an integer or would overflow |
 | `incrby key delta`                        | int: new value after adding `delta` |
 | `decrby key delta`                        | int: new value after subtracting `delta` |
+| `setex key seconds value`                 | nil: sets the string value and a TTL of `seconds` (must be positive) |
 | `del key`                                 | int: 1 if removed, 0 otherwise         |
 | `exists key`                              | int: 1 if the key exists, 0 otherwise  |
 | `type key`                                | string: `string`, `zset`, or `none` if the key does not exist |
