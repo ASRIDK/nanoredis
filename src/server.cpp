@@ -197,6 +197,26 @@ void do_expire(const Args &cmd, Buffer &out) {
     out_int(out, entry != nullptr ? 1 : 0);
 }
 
+// setex key seconds value  ->  nil; sets the string value and a TTL in one step
+void do_setex(const Args &cmd, Buffer &out) {
+    int64_t ttl_s = 0;
+    if (!parse_int(cmd[2], ttl_s)) {
+        return out_err(out, ERR_BAD_ARG, "expected an integer");
+    }
+    if (ttl_s <= 0 || ttl_s > INT64_MAX / 1000) {
+        return out_err(out, ERR_BAD_ARG, "invalid expire time");
+    }
+    Entry *entry = lookup_entry(cmd[1]);
+    if (entry == nullptr) {
+        entry = insert_entry(cmd[1], ValueType::String);
+    } else if (entry->type != ValueType::String) {
+        return out_err(out, ERR_BAD_TYP, "a non-string value exists");
+    }
+    entry->str = cmd[3];
+    entry_set_ttl(entry, ttl_s * 1000);
+    out_nil(out);
+}
+
 // persist key  ->  1 if a TTL was removed, 0 if the key is missing or has no TTL
 void do_persist(const Args &cmd, Buffer &out) {
     Entry *entry = lookup_entry(cmd[1]);
@@ -628,7 +648,7 @@ constexpr Command kCommands[] = {
     {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
     {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
     {"expire", 3, do_expire}, {"ttl", 2, do_ttl},
-    {"persist", 2, do_persist}, {"type", 2, do_type},
+    {"setex", 4, do_setex}, {"persist", 2, do_persist}, {"type", 2, do_type},
 };
 
 void do_request(const Args &cmd, Buffer &out) {

@@ -456,6 +456,32 @@ class TestEdgeCases(ServerTestCase):
 
 
 class TestExpiration(ServerTestCase):
+    def test_setex_sets_value_and_ttl(self):
+        c = self.client
+        self.assertIsNone(c.call("setex", "k", "100", "v"))
+        self.assertEqual(c.call("get", "k"), "v")
+        self.assertIn(c.call("ttl", "k"), (99, 100))
+        # overwriting replaces the value and resets the TTL
+        c.call("setex", "k", "500", "w")
+        self.assertEqual(c.call("get", "k"), "w")
+        self.assertGreater(c.call("ttl", "k"), 400)
+
+    def test_setex_key_expires(self):
+        c = self.client
+        c.call("setex", "k", "1", "v")
+        time.sleep(1.3)
+        self.assertIsNone(c.call("get", "k"))
+
+    def test_setex_rejects_bad_arguments_and_wrong_type(self):
+        c = self.client
+        self.assertEqual(c.call("setex", "k", "x", "v").code, 4)
+        self.assertEqual(c.call("setex", "k", "0", "v").code, 4)
+        self.assertEqual(c.call("setex", "k", "-5", "v").code, 4)
+        self.assertEqual(c.call("setex", "k", "99999999999999999", "v").code, 4)
+        self.assertIsNone(c.call("get", "k"))
+        c.call("zadd", "z", "1", "a")
+        self.assertEqual(c.call("setex", "z", "10", "v").code, 3)
+
     def test_persist_removes_ttl(self):
         c = self.client
         self.assertEqual(c.call("persist", "missing"), 0)
