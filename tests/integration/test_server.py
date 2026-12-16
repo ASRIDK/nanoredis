@@ -482,6 +482,28 @@ class TestExpiration(ServerTestCase):
         c.call("zadd", "z", "1", "a")
         self.assertEqual(c.call("setex", "z", "10", "v").code, 3)
 
+    def test_psetex_sets_value_and_millisecond_ttl(self):
+        c = self.client
+        self.assertIsNone(c.call("psetex", "k", "60000", "v"))
+        self.assertEqual(c.call("get", "k"), "v")
+        self.assertGreater(c.call("pttl", "k"), 50000)
+        self.assertLessEqual(c.call("pttl", "k"), 60000)
+
+    def test_psetex_key_expires(self):
+        c = self.client
+        c.call("psetex", "k", "200", "v")
+        time.sleep(0.5)
+        self.assertIsNone(c.call("get", "k"))
+
+    def test_psetex_rejects_bad_arguments_and_wrong_type(self):
+        c = self.client
+        self.assertEqual(c.call("psetex", "k", "x", "v").code, 4)
+        self.assertEqual(c.call("psetex", "k", "0", "v").code, 4)
+        self.assertEqual(c.call("psetex", "k", "-1", "v").code, 4)
+        self.assertIsNone(c.call("get", "k"))
+        c.call("zadd", "z", "1", "a")
+        self.assertEqual(c.call("psetex", "z", "10", "v").code, 3)
+
     def test_persist_removes_ttl(self):
         c = self.client
         self.assertEqual(c.call("persist", "missing"), 0)
