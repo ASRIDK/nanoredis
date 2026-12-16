@@ -197,13 +197,13 @@ void do_expire(const Args &cmd, Buffer &out) {
     out_int(out, entry != nullptr ? 1 : 0);
 }
 
-// setex key seconds value  ->  nil; sets the string value and a TTL in one step
-void do_setex(const Args &cmd, Buffer &out) {
-    int64_t ttl_s = 0;
-    if (!parse_int(cmd[2], ttl_s)) {
+// Shared by setex/psetex: sets the string value and a TTL of `ttl * unit_ms` milliseconds.
+void set_with_ttl(const Args &cmd, Buffer &out, int64_t unit_ms) {
+    int64_t ttl = 0;
+    if (!parse_int(cmd[2], ttl)) {
         return out_err(out, ERR_BAD_ARG, "expected an integer");
     }
-    if (ttl_s <= 0 || ttl_s > INT64_MAX / 1000) {
+    if (ttl <= 0 || ttl > INT64_MAX / unit_ms) {
         return out_err(out, ERR_BAD_ARG, "invalid expire time");
     }
     Entry *entry = lookup_entry(cmd[1]);
@@ -213,9 +213,15 @@ void do_setex(const Args &cmd, Buffer &out) {
         return out_err(out, ERR_BAD_TYP, "a non-string value exists");
     }
     entry->str = cmd[3];
-    entry_set_ttl(entry, ttl_s * 1000);
+    entry_set_ttl(entry, ttl * unit_ms);
     out_nil(out);
 }
+
+// setex key seconds value  ->  nil; sets the string value and a TTL in one step
+void do_setex(const Args &cmd, Buffer &out) { set_with_ttl(cmd, out, 1000); }
+
+// psetex key ms value  ->  nil; like setex with a TTL in milliseconds
+void do_psetex(const Args &cmd, Buffer &out) { set_with_ttl(cmd, out, 1); }
 
 // persist key  ->  1 if a TTL was removed, 0 if the key is missing or has no TTL
 void do_persist(const Args &cmd, Buffer &out) {
@@ -648,7 +654,7 @@ constexpr Command kCommands[] = {
     {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
     {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
     {"expire", 3, do_expire}, {"ttl", 2, do_ttl},
-    {"setex", 4, do_setex}, {"persist", 2, do_persist}, {"type", 2, do_type},
+    {"setex", 4, do_setex}, {"psetex", 4, do_psetex}, {"persist", 2, do_persist}, {"type", 2, do_type},
 };
 
 void do_request(const Args &cmd, Buffer &out) {
