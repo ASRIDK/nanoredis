@@ -113,6 +113,41 @@ class TestStrings(ServerTestCase):
         self.assertEqual(err.code, 3)
         self.assertEqual(c.call("exists", "z"), 1)
 
+    def test_rename_moves_value_and_overwrites_destination(self):
+        c = self.client
+        c.call("set", "a", "1")
+        c.call("set", "b", "2")
+        self.assertIsNone(c.call("rename", "a", "b"))
+        self.assertEqual(c.call("exists", "a"), 0)
+        self.assertEqual(c.call("get", "b"), "1")
+        self.assertEqual(c.call("dbsize"), 1)
+
+    def test_rename_moves_zsets_and_ttl(self):
+        c = self.client
+        c.call("zadd", "z", "1", "m")
+        c.call("pexpire", "z", "60000")
+        c.call("set", "other", "x")
+        c.call("rename", "z", "w")
+        self.assertEqual(c.call("zscore", "w", "m"), 1.0)
+        self.assertGreater(c.call("pttl", "w"), 50000)
+        self.assertEqual(c.call("pttl", "z"), -2)
+
+    def test_rename_ttl_follows_key_and_expires_it(self):
+        c = self.client
+        c.call("psetex", "a", "200", "v")
+        c.call("rename", "a", "b")
+        time.sleep(0.5)
+        self.assertIsNone(c.call("get", "b"))
+
+    def test_rename_errors_and_same_key(self):
+        c = self.client
+        err = c.call("rename", "missing", "x")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 4)
+        c.call("set", "k", "v")
+        self.assertIsNone(c.call("rename", "k", "k"))
+        self.assertEqual(c.call("get", "k"), "v")
+
     def test_getset(self):
         c = self.client
         self.assertIsNone(c.call("getset", "k", "one"))
