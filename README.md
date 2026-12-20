@@ -110,6 +110,7 @@ $ ./build/nanoredis-cli pttl session
 | `expire key seconds`                      | int: 1 if the key exists (`seconds < 0` clears the TTL) |
 | `ttl key`                                 | int: remaining seconds (rounded), -1 no TTL, -2 no key |
 | `persist key`                             | int: 1 if a TTL was removed, 0 if no key or no TTL |
+| `renamenx key newkey`                     | int: 1 if renamed, 0 if `newkey` already exists; errors if `key` is missing |
 | `rename key newkey`                       | nil: moves the value and its TTL to `newkey`, replacing any existing key; errors if `key` is missing |
 | `pttl key`                                | int: remaining ms, -1 no TTL, -2 no key |
 | `zadd key score member`                   | int: 1 if added, 0 if the score was updated |
