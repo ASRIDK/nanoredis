@@ -132,6 +132,27 @@ class TestStrings(ServerTestCase):
         self.assertGreater(c.call("pttl", "w"), 50000)
         self.assertEqual(c.call("pttl", "z"), -2)
 
+    def test_renamenx_only_renames_when_destination_is_free(self):
+        c = self.client
+        c.call("set", "a", "1")
+        c.call("set", "b", "2")
+        self.assertEqual(c.call("renamenx", "a", "b"), 0)
+        self.assertEqual(c.call("get", "a"), "1")
+        self.assertEqual(c.call("get", "b"), "2")
+        self.assertEqual(c.call("renamenx", "a", "a"), 0)
+        self.assertEqual(c.call("renamenx", "a", "c"), 1)
+        self.assertEqual(c.call("exists", "a"), 0)
+        self.assertEqual(c.call("get", "c"), "1")
+        c.call("zadd", "z", "1", "m")
+        self.assertEqual(c.call("renamenx", "z", "w"), 1)
+        self.assertEqual(c.call("type", "w"), "zset")
+        self.assertEqual(c.call("dbsize"), 3)
+
+    def test_renamenx_missing_key_is_an_error(self):
+        err = self.client.call("renamenx", "missing", "x")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 4)
+
     def test_rename_ttl_follows_key_and_expires_it(self):
         c = self.client
         c.call("psetex", "a", "200", "v")

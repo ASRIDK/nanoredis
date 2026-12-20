@@ -276,24 +276,42 @@ void do_type(const Args &cmd, Buffer &out) {
     out_str(out, std::string(entry->type == ValueType::String ? "string" : "zset"));
 }
 
+// Moves the entry stored under `from` to `to`, replacing any existing `to`. `from` must exist.
+void move_key(const std::string &from, const std::string &to) {
+    if (from == to) {
+        return;
+    }
+    LookupKey src = make_key(from);
+    LookupKey dst = make_key(to);
+    HNode *old = hm_delete(&g_data.db, &dst, entry_eq);
+    if (old != nullptr) {
+        entry_destroy(static_cast<Entry *>(old));
+    }
+    Entry *entry = static_cast<Entry *>(hm_delete(&g_data.db, &src, entry_eq));
+    entry->key = to;
+    entry->hcode = dst.hcode;
+    hm_insert(&g_data.db, entry);
+}
+
 // rename key newkey  ->  nil; moves the value (and its TTL) to newkey, replacing any existing key
 void do_rename(const Args &cmd, Buffer &out) {
-    LookupKey src = make_key(cmd[1]);
-    if (hm_lookup(&g_data.db, &src, entry_eq) == nullptr) {
+    if (lookup_entry(cmd[1]) == nullptr) {
         return out_err(out, ERR_BAD_ARG, "no such key");
     }
-    if (cmd[1] != cmd[2]) {
-        LookupKey dst = make_key(cmd[2]);
-        HNode *old = hm_delete(&g_data.db, &dst, entry_eq);
-        if (old != nullptr) {
-            entry_destroy(static_cast<Entry *>(old));
-        }
-        Entry *entry = static_cast<Entry *>(hm_delete(&g_data.db, &src, entry_eq));
-        entry->key = cmd[2];
-        entry->hcode = dst.hcode;
-        hm_insert(&g_data.db, entry);
-    }
+    move_key(cmd[1], cmd[2]);
     out_nil(out);
+}
+
+// renamenx key newkey  ->  1 if renamed, 0 if newkey already exists (or equals key); errors if key is missing
+void do_renamenx(const Args &cmd, Buffer &out) {
+    if (lookup_entry(cmd[1]) == nullptr) {
+        return out_err(out, ERR_BAD_ARG, "no such key");
+    }
+    if (cmd[1] == cmd[2] || lookup_entry(cmd[2]) != nullptr) {
+        return out_int(out, 0);
+    }
+    move_key(cmd[1], cmd[2]);
+    out_int(out, 1);
 }
 
 // dbsize  ->  number of keys
@@ -675,7 +693,7 @@ constexpr Command kCommands[] = {
     {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
     {"expire", 3, do_expire}, {"ttl", 2, do_ttl},
     {"setex", 4, do_setex}, {"psetex", 4, do_psetex}, {"persist", 2, do_persist}, {"type", 2, do_type},
-    {"rename", 3, do_rename},
+    {"rename", 3, do_rename}, {"renamenx", 3, do_renamenx},
 };
 
 void do_request(const Args &cmd, Buffer &out) {
