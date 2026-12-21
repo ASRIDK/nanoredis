@@ -284,6 +284,38 @@ class TestStrings(ServerTestCase):
         self.assertEqual(c.call("get", "small"), "-9223372036854775808")
         self.assertEqual(c.call("exists", "n"), 0)
 
+    def test_incrbyfloat(self):
+        c = self.client
+        self.assertEqual(c.call("incrbyfloat", "f", "1.5"), "1.5")
+        self.assertEqual(c.call("incrbyfloat", "f", "-0.25"), "1.25")
+        self.assertEqual(c.call("get", "f"), "1.25")
+        self.assertEqual(c.call("incrbyfloat", "f", "1e3"), "1001.25")
+        # integers stored as strings are valid starting points
+        c.call("set", "i", "10")
+        self.assertEqual(c.call("incrbyfloat", "i", "0.5"), "10.5")
+        # shortest representation that round-trips
+        c.call("set", "r", "0.1")
+        self.assertEqual(c.call("incrbyfloat", "r", "0.2"), "0.30000000000000004")
+        self.assertEqual(c.call("incrbyfloat", "z0", "3"), "3")
+
+    def test_incrbyfloat_rejects_bad_input_and_keeps_values(self):
+        c = self.client
+        c.call("set", "s", "abc")
+        c.call("set", "big", "1.7e308")
+        c.call("zadd", "z", "1", "m")
+        cases = [
+            (("incrbyfloat", "n", "x"), 4), (("incrbyfloat", "n", "inf"), 4),
+            (("incrbyfloat", "n", "nan"), 4), (("incrbyfloat", "s", "1"), 4),
+            (("incrbyfloat", "big", "1.7e308"), 4), (("incrbyfloat", "z", "1"), 3),
+        ]
+        for args, code in cases:
+            err = c.call(*args)
+            self.assertIsInstance(err, ServerError, args)
+            self.assertEqual(err.code, code, args)
+        self.assertEqual(c.call("get", "s"), "abc")
+        self.assertEqual(c.call("get", "big"), "1.7e308")
+        self.assertEqual(c.call("exists", "n"), 0)
+
     def test_unknown_command_is_an_error(self):
         err = self.client.call("nope")
         self.assertIsInstance(err, ServerError)
