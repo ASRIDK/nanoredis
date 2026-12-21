@@ -464,6 +464,45 @@ void do_decrby(const Args &cmd, Buffer &out) {
     incr_by(cmd[1], -delta, out);
 }
 
+// Formats a double with the fewest significant digits that parse back to the same value.
+std::string format_double(double value) {
+    char buf[40];
+    for (int precision = 1; precision <= 17; precision++) {
+        std::snprintf(buf, sizeof(buf), "%.*g", precision, value);
+        if (std::strtod(buf, nullptr) == value) {
+            break;
+        }
+    }
+    return buf;
+}
+
+// incrbyfloat key delta  ->  the new value as a string (a missing key counts as 0)
+void do_incrbyfloat(const Args &cmd, Buffer &out) {
+    double delta = 0;
+    if (!parse_double(cmd[2], delta) || !std::isfinite(delta)) {
+        return out_err(out, ERR_BAD_ARG, "expected a finite float");
+    }
+    Entry *entry = lookup_entry(cmd[1]);
+    double value = 0;
+    if (entry != nullptr) {
+        if (entry->type != ValueType::String) {
+            return out_err(out, ERR_BAD_TYP, "a non-string value exists");
+        }
+        if (!parse_double(entry->str, value) || !std::isfinite(value)) {
+            return out_err(out, ERR_BAD_ARG, "value is not a float");
+        }
+    }
+    value += delta;
+    if (!std::isfinite(value)) {
+        return out_err(out, ERR_BAD_ARG, "increment would overflow");
+    }
+    if (entry == nullptr) {
+        entry = insert_entry(cmd[1], ValueType::String);
+    }
+    entry->str = format_double(value);
+    out_str(out, entry->str);
+}
+
 void do_keys(const Args &, Buffer &out) {
     out_arr(out, static_cast<uint32_t>(hm_size(&g_data.db)));
     hm_foreach(
@@ -689,7 +728,7 @@ constexpr Command kCommands[] = {
     {"exists", 2, do_exists}, {"dbsize", 1, do_dbsize},
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
-    {"decrby", 3, do_decrby}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
+    {"decrby", 3, do_decrby}, {"incrbyfloat", 3, do_incrbyfloat}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
     {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
     {"expire", 3, do_expire}, {"ttl", 2, do_ttl},
     {"setex", 4, do_setex}, {"psetex", 4, do_psetex}, {"persist", 2, do_persist}, {"type", 2, do_type},
