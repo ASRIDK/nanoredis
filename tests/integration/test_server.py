@@ -465,6 +465,44 @@ class TestSortedSets(ServerTestCase):
         c.call("zadd", "z", "1", "a")
         self.assertEqual(c.call("zcount", "z", "x", "10").code, 4)
 
+    def test_zremrangebyscore(self):
+        c = self.client
+        for i in range(20):
+            c.call("zadd", "z", str(i), f"m{i}")
+        self.assertEqual(c.call("zremrangebyscore", "z", "5", "9"), 5)
+        self.assertEqual(c.call("zcard", "z"), 15)
+        self.assertIsNone(c.call("zscore", "z", "m7"))
+        self.assertEqual(c.call("zscore", "z", "m4"), 4.0)
+        self.assertEqual(c.call("zscore", "z", "m10"), 10.0)
+        # fractional bounds, inverted bounds and ranges with no members
+        self.assertEqual(c.call("zremrangebyscore", "z", "10.5", "12.5"), 2)
+        self.assertEqual(c.call("zremrangebyscore", "z", "9", "5"), 0)
+        self.assertEqual(c.call("zremrangebyscore", "z", "100", "200"), 0)
+        # ties on score are all removed
+        c.call("zadd", "z", "0", "other")
+        self.assertEqual(c.call("zremrangebyscore", "z", "0", "0"), 2)
+        self.assertEqual(c.call("zremrangebyscore", "z", "-inf", "inf"), 12)
+        self.assertEqual(c.call("zcard", "z"), 0)
+
+    def test_zremrangebyscore_large_set_keeps_tree_consistent(self):
+        c = self.client
+        for i in range(2000):
+            c.call("zadd", "z", str(i), f"m{i}")
+        self.assertEqual(c.call("zremrangebyscore", "z", "250", "1749"), 1500)
+        self.assertEqual(c.call("zcard", "z"), 500)
+        self.assertEqual(c.call("zrank", "z", "m1750"), 250)
+        self.assertEqual(c.call("zpopmin", "z"), ["m0", 0.0])
+        self.assertEqual(c.call("zpopmax", "z"), ["m1999", 1999.0])
+
+    def test_zremrangebyscore_missing_key_wrong_type_and_bad_bounds(self):
+        c = self.client
+        self.assertEqual(c.call("zremrangebyscore", "nokey", "0", "10"), 0)
+        c.call("set", "s", "v")
+        self.assertEqual(c.call("zremrangebyscore", "s", "0", "10").code, 3)
+        c.call("zadd", "z", "1", "a")
+        self.assertEqual(c.call("zremrangebyscore", "z", "x", "10").code, 4)
+        self.assertEqual(c.call("zcard", "z"), 1)
+
     def test_zrevrank(self):
         c = self.client
         for i in range(100):
