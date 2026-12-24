@@ -94,6 +94,7 @@ $ ./build/nanoredis-cli pttl session
 | `getdel key`                              | string (key is removed), or nil        |
 | `getset key value`                        | string: the previous value, or nil if the key was missing |
 | `getrange key start end`                  | string: bytes `start..end` inclusive; negative offsets count from the end, out-of-range offsets are clamped |
+| `setrange key offset value`              | int: string length after overwriting from byte `offset`, zero-padding if needed (an empty value is a no-op; the result is capped at 512 MiB) |
 | `strlen key`                              | int: byte length of the string, 0 if missing |
 | `append key value`                        | int: length after appending (creates the key) |
 | `incr key` / `decr key`                   | int: new value; a missing key counts as 0, errors if the value is not an integer or would overflow |
