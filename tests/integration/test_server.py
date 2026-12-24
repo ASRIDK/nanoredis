@@ -212,6 +212,32 @@ class TestStrings(ServerTestCase):
         self.assertIsInstance(err, ServerError)
         self.assertEqual(err.code, 3)
 
+    def test_setrange(self):
+        c = self.client
+        c.call("set", "k", "hello world")
+        self.assertEqual(c.call("setrange", "k", "6", "redis"), 11)
+        self.assertEqual(c.call("get", "k"), "hello redis")
+        self.assertEqual(c.call("setrange", "k", "9", "ISTS!"), 14)
+        self.assertEqual(c.call("get", "k"), "hello redISTS!")
+        # a missing key is created, zero-padded up to the offset
+        self.assertEqual(c.call("setrange", "pad", "3", "ab"), 5)
+        self.assertEqual(c.call("get", "pad"), "\0\0\0ab")
+        # an empty value never creates the key and reports the current length
+        self.assertEqual(c.call("setrange", "none", "10", ""), 0)
+        self.assertEqual(c.call("exists", "none"), 0)
+        self.assertEqual(c.call("setrange", "k", "100", ""), 14)
+
+    def test_setrange_errors(self):
+        c = self.client
+        self.assertIsInstance(c.call("setrange", "k", "-1", "x"), ServerError)
+        self.assertIsInstance(c.call("setrange", "k", "abc", "x"), ServerError)
+        self.assertIsInstance(c.call("setrange", "k", str(512 * 1024 * 1024), "x"), ServerError)
+        self.assertEqual(c.call("exists", "k"), 0)
+        c.call("zadd", "z", "1", "m")
+        err = c.call("setrange", "z", "0", "x")
+        self.assertIsInstance(err, ServerError)
+        self.assertEqual(err.code, 3)
+
     def test_type_reports_value_kind(self):
         c = self.client
         self.assertEqual(c.call("type", "missing"), "none")

@@ -413,6 +413,37 @@ void do_getrange(const Args &cmd, Buffer &out) {
     out_str(out, entry->str.substr(static_cast<size_t>(start), static_cast<size_t>(end - start + 1)));
 }
 
+// setrange key offset value  ->  length of the string after overwriting it from byte ``offset``
+// (zero-padded if the string is shorter than ``offset``); errors on a negative offset or a result
+// above 512 MiB. An empty value leaves the key untouched, and a missing key stays missing.
+void do_setrange(const Args &cmd, Buffer &out) {
+    constexpr int64_t kMaxStringLen = 512 * 1024 * 1024;
+    int64_t offset = 0;
+    if (!parse_int(cmd[2], offset) || offset < 0) {
+        return out_err(out, ERR_BAD_ARG, "offset is out of range");
+    }
+    const std::string &value = cmd[3];
+    Entry *entry = lookup_entry(cmd[1]);
+    if (entry != nullptr && entry->type != ValueType::String) {
+        return out_err(out, ERR_BAD_TYP, "not a string value");
+    }
+    if (value.empty()) {
+        return out_int(out, entry == nullptr ? 0 : static_cast<int64_t>(entry->str.size()));
+    }
+    if (offset > kMaxStringLen || static_cast<int64_t>(value.size()) > kMaxStringLen - offset) {
+        return out_err(out, ERR_BAD_ARG, "string exceeds maximum allowed size");
+    }
+    if (entry == nullptr) {
+        entry = insert_entry(cmd[1], ValueType::String);
+    }
+    const size_t end = static_cast<size_t>(offset) + value.size();
+    if (entry->str.size() < end) {
+        entry->str.resize(end, '\0');
+    }
+    entry->str.replace(static_cast<size_t>(offset), value.size(), value);
+    out_int(out, static_cast<int64_t>(entry->str.size()));
+}
+
 // Adds ``delta`` to the integer stored as a string at ``key`` (a missing key counts as 0).
 void incr_by(const std::string &key, int64_t delta, Buffer &out) {
     Entry *entry = lookup_entry(key);
@@ -752,7 +783,7 @@ constexpr Command kCommands[] = {
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
     {"decrby", 3, do_decrby}, {"incrbyfloat", 3, do_incrbyfloat}, {"setnx", 3, do_setnx}, {"getdel", 2, do_getdel},
-    {"getset", 3, do_getset}, {"getrange", 4, do_getrange},
+    {"getset", 3, do_getset}, {"getrange", 4, do_getrange}, {"setrange", 4, do_setrange},
     {"expire", 3, do_expire}, {"ttl", 2, do_ttl},
     {"setex", 4, do_setex}, {"psetex", 4, do_psetex}, {"persist", 2, do_persist}, {"type", 2, do_type},
     {"rename", 3, do_rename}, {"renamenx", 3, do_renamenx},
