@@ -510,6 +510,34 @@ class TestSortedSets(ServerTestCase):
         self.assertEqual(c.call("zremrangebyscore", "z", "-inf", "inf"), 12)
         self.assertEqual(c.call("zcard", "z"), 0)
 
+    def test_zremrangebyrank(self):
+        c = self.client
+        for i in range(10):
+            c.call("zadd", "z", str(i), f"m{i}")
+        self.assertEqual(c.call("zremrangebyrank", "z", "2", "4"), 3)
+        self.assertEqual(c.call("zcard", "z"), 7)
+        self.assertIsNone(c.call("zscore", "z", "m3"))
+        self.assertEqual(c.call("zscore", "z", "m5"), 5.0)
+        self.assertEqual(c.call("zrank", "z", "m5"), 2)
+        # negative ranks count from the highest member
+        self.assertEqual(c.call("zremrangebyrank", "z", "-2", "-1"), 2)
+        self.assertIsNone(c.call("zscore", "z", "m9"))
+        self.assertEqual(c.call("zscore", "z", "m7"), 7.0)
+        # out-of-range ends are clamped; empty or inverted ranges remove nothing
+        self.assertEqual(c.call("zremrangebyrank", "z", "-100", "0"), 1)
+        self.assertEqual(c.call("zremrangebyrank", "z", "3", "1"), 0)
+        self.assertEqual(c.call("zremrangebyrank", "z", "50", "60"), 0)
+        self.assertEqual(c.call("zremrangebyrank", "z", "0", "100"), 4)
+        self.assertEqual(c.call("zcard", "z"), 0)
+        self.assertEqual(c.call("zremrangebyrank", "missing", "0", "-1"), 0)
+
+    def test_zremrangebyrank_errors(self):
+        c = self.client
+        c.call("set", "s", "v")
+        self.assertEqual(c.call("zremrangebyrank", "s", "0", "1").code, 3)
+        self.assertEqual(c.call("zremrangebyrank", "z", "a", "1").code, 4)
+        self.assertEqual(c.call("zremrangebyrank", "z", "0").code, 1)
+
     def test_zremrangebyscore_large_set_keeps_tree_consistent(self):
         c = self.client
         for i in range(2000):

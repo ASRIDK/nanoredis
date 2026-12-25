@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -642,6 +643,42 @@ void do_zremrangebyscore(const Args &cmd, Buffer &out) {
     out_int(out, removed);
 }
 
+// zremrangebyrank key start stop  ->  number of members removed with start <= rank <= stop
+// (zero-based, ascending; negative ranks count from the highest member, out-of-range ranks are clamped)
+void do_zremrangebyrank(const Args &cmd, Buffer &out) {
+    int64_t start = 0;
+    int64_t stop = 0;
+    if (!parse_int(cmd[2], start) || !parse_int(cmd[3], stop)) {
+        return out_err(out, ERR_BAD_ARG, "expected an integer");
+    }
+    ZSet *zset = expect_zset(cmd[1], false, out);
+    if (zset == nullptr) {
+        return;
+    }
+    const int64_t size = static_cast<int64_t>(zset_size(zset));
+    if (start < 0) {
+        start = start + size < 0 ? 0 : start + size;
+    }
+    if (stop < 0) {
+        stop += size;
+    }
+    if (stop >= size) {
+        stop = size - 1;
+    }
+    if (start > stop) {
+        return out_int(out, 0);
+    }
+    ZNode *node = znode_offset(zset_seekge(zset, -std::numeric_limits<double>::infinity(), "", 0), start);
+    int64_t removed = 0;
+    while (node != nullptr && removed <= stop - start) {
+        ZNode *next = znode_offset(node, 1);  // fetch before the node is unlinked and freed
+        zset_delete(zset, node);
+        node = next;
+        ++removed;
+    }
+    out_int(out, removed);
+}
+
 // zrem key name
 void do_zrem(const Args &cmd, Buffer &out) {
     ZSet *zset = expect_zset(cmd[1], false, out);
@@ -777,7 +814,7 @@ constexpr Command kCommands[] = {
     {"keys", 1, do_keys},     {"zadd", 4, do_zadd},     {"zrem", 3, do_zrem},
     {"zscore", 3, do_zscore}, {"zrank", 3, do_zrank},   {"zrevrank", 3, do_zrevrank},
     {"zcard", 2, do_zcard},   {"zpopmin", 2, do_zpopmin}, {"zpopmax", 2, do_zpopmax},   {"zincrby", 4, do_zincrby}, {"zcount", 4, do_zcount},
-    {"zremrangebyscore", 4, do_zremrangebyscore},
+    {"zremrangebyscore", 4, do_zremrangebyscore}, {"zremrangebyrank", 4, do_zremrangebyrank},
     {"zquery", 6, do_zquery}, {"pexpire", 3, do_pexpire}, {"pttl", 2, do_pttl},
     {"exists", 2, do_exists}, {"dbsize", 1, do_dbsize},
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
