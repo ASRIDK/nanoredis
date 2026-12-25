@@ -123,6 +123,7 @@ $ ./build/nanoredis-cli pttl session
 | `zincrby key delta member`                | double: the new score; the member is created with `delta` if missing |
 | `zcount key min max`                      | int: members with `min <= score <= max` (0 for a missing key; `-inf`/`inf` accepted) |
 | `zremrangebyscore key min max`            | int: members removed with `min <= score <= max` (0 for a missing key; `-inf`/`inf` accepted) |
+| `zremrangebyrank key start stop`          | int: members removed with `start <= rank <= stop` (ascending, zero-based; negative ranks count from the highest member, out-of-range ranks are clamped) |
 | `zpopmin key` / `zpopmax key`           | array: `[member, score]` of the lowest / highest member, which is removed; empty if the set is empty or missing |
 | `zcard key`                               | int: number of members                 |
 | `zquery key score member offset limit`    | flat array of `member, score` pairs starting at the first member `>= (score, member)`, skipping `offset` members |
