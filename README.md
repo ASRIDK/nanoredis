@@ -111,6 +111,8 @@ $ ./build/nanoredis-cli pttl session
 | `pexpire key ms`                          | int: 1 if the key exists (`ms < 0` clears the TTL) |
 | `expire key seconds`                      | int: 1 if the key exists (`seconds < 0` clears the TTL) |
 | `ttl key`                                 | int: remaining seconds (rounded), -1 no TTL, -2 no key |
+| `pexpiretime key`                         | int: Unix timestamp in ms at which the key expires, -1 no TTL, -2 no key |
+| `expiretime key`                          | int: Unix timestamp in seconds (rounded down) at which the key expires, -1 no TTL, -2 no key |
 | `persist key`                             | int: 1 if a TTL was removed, 0 if no key or no TTL |
 | `renamenx key newkey`                     | int: 1 if renamed, 0 if `newkey` already exists; errors if `key` is missing |
 | `rename key newkey`                       | nil: moves the value and its TTL to `newkey`, replacing any existing key; errors if `key` is missing |

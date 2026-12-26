@@ -695,6 +695,25 @@ class TestExpiration(ServerTestCase):
         self.assertEqual(c.call("persist", "k"), 0)
         self.assertEqual(c.call("get", "k"), "v")
 
+    def test_expiretime(self):
+        import time
+
+        c = self.client
+        self.assertEqual(c.call("expiretime", "missing"), -2)
+        self.assertEqual(c.call("pexpiretime", "missing"), -2)
+        c.call("set", "k", "v")
+        self.assertEqual(c.call("expiretime", "k"), -1)
+        self.assertEqual(c.call("pexpiretime", "k"), -1)
+        before = int(time.time() * 1000)
+        c.call("pexpire", "k", "60000")
+        after = int(time.time() * 1000)
+        ms = c.call("pexpiretime", "k")
+        self.assertGreaterEqual(ms, before + 60000 - 50)
+        self.assertLessEqual(ms, after + 60000 + 50)
+        self.assertAlmostEqual(c.call("expiretime", "k"), ms // 1000, delta=1)
+        c.call("persist", "k")
+        self.assertEqual(c.call("pexpiretime", "k"), -1)
+
     def test_expire_and_ttl(self):
         c = self.client
         self.assertEqual(c.call("ttl", "missing"), -2)

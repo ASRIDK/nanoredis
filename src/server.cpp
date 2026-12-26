@@ -6,6 +6,7 @@
 #include <unistd.h>
 
 #include <cerrno>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -261,6 +262,36 @@ void do_ttl(const Args &cmd, Buffer &out) {
     uint64_t now = monotonic_ms();
     uint64_t remaining_ms = expire_at > now ? expire_at - now : 0;
     out_int(out, static_cast<int64_t>((remaining_ms + 500) / 1000));
+}
+
+// Absolute expiry of ``key`` as a Unix timestamp in ms, -1 if it has no TTL, -2 if it is missing.
+int64_t expire_time_ms(const std::string &key) {
+    Entry *entry = lookup_entry(key);
+    if (entry == nullptr) {
+        return -2;
+    }
+    if (entry->heap_idx == kNotInHeap) {
+        return -1;
+    }
+    uint64_t expire_at = g_data.heap[entry->heap_idx].val;
+    uint64_t now = monotonic_ms();
+    uint64_t remaining_ms = expire_at > now ? expire_at - now : 0;
+    uint64_t wall_ms = static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch())
+            .count());
+    return static_cast<int64_t>(wall_ms + remaining_ms);
+}
+
+// pexpiretime key  ->  Unix timestamp (ms) at which the key expires, -1 if no TTL, -2 if no key
+void do_pexpiretime(const Args &cmd, Buffer &out) {
+    out_int(out, expire_time_ms(cmd[1]));
+}
+
+// expiretime key  ->  Unix timestamp (seconds, rounded down) at which the key expires, -1 / -2 as above
+void do_expiretime(const Args &cmd, Buffer &out) {
+    int64_t ms = expire_time_ms(cmd[1]);
+    out_int(out, ms < 0 ? ms : ms / 1000);
 }
 
 // exists key  ->  1 if the key exists (of any type), 0 otherwise
@@ -816,6 +847,7 @@ constexpr Command kCommands[] = {
     {"zcard", 2, do_zcard},   {"zpopmin", 2, do_zpopmin}, {"zpopmax", 2, do_zpopmax},   {"zincrby", 4, do_zincrby}, {"zcount", 4, do_zcount},
     {"zremrangebyscore", 4, do_zremrangebyscore}, {"zremrangebyrank", 4, do_zremrangebyrank},
     {"zquery", 6, do_zquery}, {"pexpire", 3, do_pexpire}, {"pttl", 2, do_pttl},
+    {"pexpiretime", 2, do_pexpiretime}, {"expiretime", 2, do_expiretime},
     {"exists", 2, do_exists}, {"dbsize", 1, do_dbsize},
     {"strlen", 2, do_strlen}, {"append", 3, do_append},
     {"incr", 2, do_incr},     {"decr", 2, do_decr},     {"incrby", 3, do_incrby},
